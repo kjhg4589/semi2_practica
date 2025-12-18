@@ -1,0 +1,41 @@
+version: "3.9"
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: dw_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: semi2_practica
+      MYSQL_USER: etl
+      MYSQL_PASSWORD: etlpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  etl:
+    build: ./etl
+    container_name: dw_etl
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DB: semi2_practica
+      MYSQL_USER: etl
+      MYSQL_PASSWORD: etlpass
+      VENTAS_CSV: /data/ventas.csv
+      COMPRAS_CSV: /data/compras.csv
+    volumes:
+      - ./data:/data:ro
+    command: ["python", "etl.py"]
+
+volumes:
+  mysql_data:
